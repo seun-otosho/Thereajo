@@ -1,0 +1,37 @@
+{
+  "orgs": [
+    {
+      "id": "f76b45c4-c730-4ce9-a730-33b5003c4aee",
+      "name": "OsherLabs Coop",
+      "createdAt": "2025-11-20T10:46:48.699Z"
+    }
+  ],
+  "members": [
+    {
+      "orgId": "f76b45c4-c730-4ce9-a730-33b5003c4aee",
+      "name": "Alice",
+      "phone": "2348012345678",
+      "status": "active",
+      "id": "4590687a-51f5-4d18-a5cb-63cf48113c4a",
+      "createdAt": "2025-11-20T10:46:48.945Z"
+    }
+  ],
+  "groups": [
+    {
+      "orgId": "f76b45c4-c730-4ce9-a730-33b5003c4aee",
+      "name": "Ajo Circle A",
+      "cycleRule": "weekly-rotation",
+      "id": "e091a16c-b269-4ddf-a8dc-0983eced4bf7",
+      "createdAt": "2025-11-20T10:46:49.029Z"
+    }
+  ],
+  "contributions": [
+    {
+      "groupId": "e091a16c-b269-4ddf-a8dc-0983eced4bf7",
+      "memberId": "4590687a-51f5-4d18-a5cb-63cf48113c4a",
+      "amount": 5000,
+      "date": "2025-11-20T11:50:59.3174349+01:00",
+      "id": "d232336e-8e7c-4b67-991b-db0df9f73d0b"
+    }
+  ]
+}
