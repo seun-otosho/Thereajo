@@ -13,13 +13,126 @@ enum MemberStatus {
   pending
 }
 
-model Organization {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String
-  createdAt DateTime @default(now())
+enum UserRole {
+  super_admin
+  org_admin
+  agent
+  member
+}
 
+enum KYCStatus {
+  pending
+  verified
+  rejected
+  expired
+}
+
+enum PaymentStatus {
+  pending
+  completed
+  failed
+  refunded
+  cancelled
+}
+
+enum NotificationType {
+  email
+  sms
+  push
+  in_app
+}
+
+model User {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique
+  password  String
+  firstName String
+  lastName  String
+  phone     String?
+  role      UserRole @default(member)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Organization relationship for multi-tenancy
+  orgId     String?  @db.Uuid
+  org       Organization? @relation(fields: [orgId], references: [id])
+
+  // KYC Information
+  kycStatus KYCStatus @default(pending)
+  kycData   Json?
+
+  // Authentication tokens
+  refreshTokens RefreshToken[]
+  
+  // User activities
+  activities UserActivity[]
+  
+  // Agent specific data
+  agentData Agent?
+  
+  // Member profile
+  memberProfile Member?
+  
+  // Payment transactions
+  transactions Transaction[]
+  
+  // Notifications
+  notifications Notification[]
+  
+  // Chat messages
+  messages ChatMessage[]
+  
+  @@index([email])
+  @@index([orgId])
+  @@index([role])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  token     String   @unique
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Organization {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  logo        String?
+  website     String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Users in this organization
+  users User[]
+  
+  // Members (legacy - will be migrated to User with member role)
   members Member[]
+  
+  // Groups within organization
   groups  Group[]
+  
+  // Organization settings
+  settings OrganizationSetting?
+  
+  // Payment configuration
+  paymentConfig PaymentConfig?
+  
+  // Agent network
+  agents Agent[]
+  
+  // Notifications
+  notifications Notification[]
+  
+  // Chat channels
+  chatChannels ChatChannel[]
+  
+  // Transactions
+  transactions Transaction[]
 
   @@index([createdAt])
 }
@@ -31,26 +144,75 @@ model Member {
   phone     String?
   status    MemberStatus @default(active)
   createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
 
   org   Organization @relation(fields: [orgId], references: [id])
   groups Contribution[] @relation("MemberContributions")
+  memberships GroupMembership[]
+  
+  // Link to User account (optional)
+  userId String? @unique @db.Uuid
+  user   User?   @relation(fields: [userId], references: [id])
+
+  @@index([orgId])
+  @@index([createdAt])
+  @@index([userId])
+}
+
+model Group {
+  id          String   @id @default(uuid()) @db.Uuid
+  orgId       String   @db.Uuid
+  name        String
+  description String?
+  cycleRule   String?  // weekly-rotation, monthly-rotation, etc.
+  targetAmount Int?    // Target savings amount per cycle
+  maxMembers  Int?     // Maximum number of members
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  org           Organization   @relation(fields: [orgId], references: [id])
+  contributions Contribution[]
+  
+  // Group members and invitations
+  memberships GroupMembership[]
+  invitations GroupInvitation[]
+  
+  // Chat channel for this group
+  chatChannel ChatChannel?
 
   @@index([orgId])
   @@index([createdAt])
 }
 
-model Group {
+model GroupMembership {
   id        String   @id @default(uuid()) @db.Uuid
-  orgId     String   @db.Uuid
-  name      String
-  cycleRule String?
+  groupId   String   @db.Uuid
+  memberId  String   @db.Uuid
+  joinedAt  DateTime @default(now())
+  isActive  Boolean  @default(true)
+  
+  group  Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  
+  @@unique([groupId, memberId])
+  @@index([groupId])
+  @@index([memberId])
+}
+
+model GroupInvitation {
+  id        String   @id @default(uuid()) @db.Uuid
+  groupId   String   @db.Uuid
+  email     String
+  status    String   @default("pending") // pending, accepted, rejected, expired
+  invitedBy String   @db.Uuid
+  expiresAt DateTime
   createdAt DateTime @default(now())
-
-  org           Organization   @relation(fields: [orgId], references: [id])
-  contributions Contribution[]
-
-  @@index([orgId])
-  @@index([createdAt])
+  
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  
+  @@index([groupId])
+  @@index([email])
 }
 
 model Contribution {
@@ -59,6 +221,7 @@ model Contribution {
   memberId  String   @db.Uuid
   amount    Int
   date      DateTime
+  createdAt DateTime @default(now())
 
   group  Group  @relation(fields: [groupId], references: [id])
   member Member @relation(fields: [memberId], references: [id], name: "MemberContributions")
@@ -66,4 +229,171 @@ model Contribution {
   @@index([groupId])
   @@index([memberId])
   @@index([date])
+}
+
+model Agent {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @unique @db.Uuid
+  orgId       String   @db.Uuid
+  commissionRate Float @default(0.05) // 5% default commission
+  territory   String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  
+  // Agent performance metrics
+  metrics AgentMetric[]
+  
+  @@index([orgId])
+}
+
+model AgentMetric {
+  id          String   @id @default(uuid()) @db.Uuid
+  agentId     String   @db.Uuid
+  metricType  String   // members_recruited, groups_formed, commission_earned
+  value       Float
+  period      String   // monthly, quarterly, yearly
+  recordedAt  DateTime @default(now())
+  
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  
+  @@index([agentId])
+  @@index([metricType])
+  @@index([recordedAt])
+}
+
+model Transaction {
+  id            String        @id @default(uuid()) @db.Uuid
+  userId        String        @db.Uuid
+  orgId         String        @db.Uuid
+  amount        Int
+  currency      String        @default("NGN")
+  type          String        // contribution, withdrawal, commission, fee
+  status        PaymentStatus @default(pending)
+  reference     String        @unique
+  description   String?
+  metadata      Json?
+  paymentMethod String?       // card, bank_transfer, ussd, etc.
+  provider      String?       // paystack, flutterwave, etc.
+  providerRef   String?       // Reference from payment provider
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  
+  user User @relation(fields: [userId], references: [id])
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([orgId])
+  @@index([reference])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model PaymentConfig {
+  id                String   @id @default(uuid()) @db.Uuid
+  orgId             String   @unique @db.Uuid
+  paystackPublicKey String?
+  paystackSecretKey String?
+  flutterwavePublicKey String?
+  flutterwaveSecretKey String?
+  webhookSecret     String?
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
+
+model OrganizationSetting {
+  id                  String   @id @default(uuid()) @db.Uuid
+  orgId               String   @unique @db.Uuid
+  defaultCommissionRate Float    @default(0.05)
+  maxGroupSize        Int      @default(20)
+  contributionReminderDays Int @default(3)
+  timezone            String   @default("Africa/Lagos")
+  currency            String   @default("NGN")
+  locale              String   @default("en-NG")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  userId      String?          @db.Uuid
+  orgId       String?          @db.Uuid
+  type        NotificationType
+  title       String
+  content     String
+  isRead      Boolean          @default(false)
+  metadata    Json?
+  createdAt   DateTime         @default(now())
+  
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org  Organization? @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([orgId])
+  @@index([type])
+  @@index([isRead])
+  @@index([createdAt])
+}
+
+model UserActivity {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  action    String   // login, logout, created_group, made_contribution, etc.
+  metadata  Json?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+model ChatChannel {
+  id          String   @id @default(uuid()) @db.Uuid
+  orgId       String   @db.Uuid
+  groupId     String?  @unique @db.Uuid
+  name        String
+  description String?
+  type        String   @default("group") // group, direct, broadcast
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  group    Group?       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+  
+  @@index([orgId])
+  @@index([groupId])
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  channelId String   @db.Uuid
+  userId    String   @db.Uuid
+  content   String
+  type      String   @default("text") // text, image, file, system
+  metadata  Json?
+  isEdited  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  channel ChatChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id])
+  
+  @@index([channelId])
+  @@index([userId])
+  @@index([createdAt])
 }
