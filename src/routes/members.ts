@@ -9,18 +9,38 @@ const createSchema = z.object({
   phone: z.string().optional(),
   status: z.enum(["active", "inactive", "pending"]).default("active"),
 });
+const updateSchema = z.object({
+  name: z.string().min(2).optional(),
+  phone: z.string().optional(),
+  status: z.enum(["active", "inactive", "pending"]).optional(),
+});
 
-export function memberRoutes(store: Store) {
+export function memberRoutes(store: any) {
   const r = Router();
-  r.get("/", (req, res) => {
+  r.get("/", async (req, res) => {
     const orgId = req.query.orgId as string | undefined;
-    res.json(store.listMembers(orgId));
+    const limit = req.query.limit ? Number(req.query.limit) : undefined;
+    const offset = req.query.offset ? Number(req.query.offset) : undefined;
+    const rows = await store.listMembers(orgId, limit, offset);
+    res.json(rows);
   });
-  r.post("/", allow("org_admin", "agent"), (req, res) => {
+  r.post("/", allow("org_admin", "agent"), async (req, res) => {
     const parsed = createSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-    const member = store.createMember(parsed.data);
+    const member = await store.createMember(parsed.data);
     res.status(201).json(member);
+  });
+  r.patch("/:id", allow("org_admin", "agent"), async (req, res) => {
+    const parsed = updateSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+    const updated = await store.updateMember(req.params.id, parsed.data);
+    if (!updated) return res.status(404).json({ error: "not_found" });
+    res.json(updated);
+  });
+  r.delete("/:id", allow("org_admin"), async (req, res) => {
+    const ok = await store.deleteMember(req.params.id);
+    if (!ok) return res.status(404).json({ error: "not_found" });
+    res.status(204).send();
   });
   return r;
 }

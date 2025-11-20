@@ -20,6 +20,8 @@ model Organization {
 
   members Member[]
   groups  Group[]
+
+  @@index([createdAt])
 }
 
 model Member {
@@ -32,6 +34,9 @@ model Member {
 
   org   Organization @relation(fields: [orgId], references: [id])
   groups Contribution[] @relation("MemberContributions")
+
+  @@index([orgId])
+  @@index([createdAt])
 }
 
 model Group {
@@ -43,6 +48,9 @@ model Group {
 
   org           Organization   @relation(fields: [orgId], references: [id])
   contributions Contribution[]
+
+  @@index([orgId])
+  @@index([createdAt])
 }
 
 model Contribution {
@@ -54,4 +62,8 @@ model Contribution {
 
   group  Group  @relation(fields: [groupId], references: [id])
   member Member @relation(fields: [memberId], references: [id], name: "MemberContributions")
+
+  @@index([groupId])
+  @@index([memberId])
+  @@index([date])
 }
