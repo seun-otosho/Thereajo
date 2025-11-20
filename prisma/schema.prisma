@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MemberStatus {
+  active
+  inactive
+  pending
+}
+
+model Organization {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  createdAt DateTime @default(now())
+
+  members Member[]
+  groups  Group[]
+}
+
+model Member {
+  id        String       @id @default(uuid()) @db.Uuid
+  orgId     String       @db.Uuid
+  name      String
+  phone     String?
+  status    MemberStatus @default(active)
+  createdAt DateTime     @default(now())
+
+  org   Organization @relation(fields: [orgId], references: [id])
+  groups Contribution[] @relation("MemberContributions")
+}
+
+model Group {
+  id        String   @id @default(uuid()) @db.Uuid
+  orgId     String   @db.Uuid
+  name      String
+  cycleRule String?
+  createdAt DateTime @default(now())
+
+  org           Organization   @relation(fields: [orgId], references: [id])
+  contributions Contribution[]
+}
+
+model Contribution {
+  id        String   @id @default(uuid()) @db.Uuid
+  groupId   String   @db.Uuid
+  memberId  String   @db.Uuid
+  amount    Int
+  date      DateTime
+
+  group  Group  @relation(fields: [groupId], references: [id])
+  member Member @relation(fields: [memberId], references: [id], name: "MemberContributions")
+}

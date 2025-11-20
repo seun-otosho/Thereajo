@@ -3,13 +3,15 @@ import express from "express";
 import cors from "cors";
 import { attachRole } from "./middleware/rbac";
 import { Store } from "./store";
+import { StorePrisma } from "./storePrisma";
 import { orgRoutes } from "./routes/orgs";
 import { memberRoutes } from "./routes/members";
 import { groupRoutes } from "./routes/groups";
 import { contributionRoutes } from "./routes/contributions";
 
 const app = express();
-const store = new Store();
+const useDb = !!process.env.DATABASE_URL;
+const store: any = useDb ? new StorePrisma() : new Store();
 
 app.use(cors());
 app.use(express.json());
