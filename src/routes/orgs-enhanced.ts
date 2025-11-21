@@ -93,7 +93,8 @@ router.get('/my-org', [
           select: {
             id: true,
             isActive: true,
-            provider: true,
+            paystackPublicKey: true,
+            flutterwavePublicKey: true,
           }
         }
       }

@@ -18,7 +18,10 @@ const app = express();
 const useDb = !!process.env.DATABASE_URL;
 const store: any = useDb ? new StorePrisma() : new Store();
 
-app.use(cors());
+app.use(cors({
+  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  credentials: true
+}));
 app.use(express.json());
 app.use(attachRole);
 

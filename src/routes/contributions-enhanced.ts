@@ -2,9 +2,10 @@ import { Router } from "express";
 import { body, param, query, validationResult } from "express-validator";
 import { PrismaClient } from "@prisma/client";
 import { authenticateToken, requireRole, requireOrgAccess } from "../middleware/auth";
-import { AuthenticatedRequest } from "../types/auth";
+import type { AuthenticatedRequest } from "../middleware/auth";
 
-const prisma = new PrismaClient();
+import { prisma } from "../db";
+
 
 const router = Router();
 
@@ -207,7 +208,7 @@ router.get("/:id",
         return res.status(404).json({ error: "Contribution not found" });
       }
 
-      res.json(contribution);
+      res.json({ contribution });
     } catch (error) {
       console.error("Error fetching contribution:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -218,7 +219,7 @@ router.get("/:id",
 // Create a new contribution
 router.post("/",
   authenticateToken,
-  requireRole("org_admin", "agent"),
+  requireRole(['org_admin', 'agent']),
   requireOrgAccess,
   createContributionSchema,
   async (req: AuthenticatedRequest, res) => {
@@ -321,7 +322,7 @@ router.post("/",
 // Update a contribution
 router.patch("/:id",
   authenticateToken,
-  requireRole("org_admin", "agent"),
+  requireRole(['org_admin', 'agent']),
   requireOrgAccess,
   [
     param("id").isUUID().withMessage("Invalid contribution ID"),
@@ -410,7 +411,7 @@ router.patch("/:id",
         },
       });
 
-      res.json(contribution);
+      res.json({ contribution });
     } catch (error) {
       console.error("Error updating contribution:", error);
       res.status(500).json({ error: "Internal server error" });

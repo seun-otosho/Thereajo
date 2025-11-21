@@ -2,9 +2,10 @@ import { Router } from "express";
 import { body, param, query, validationResult } from "express-validator";
 import { PrismaClient } from "@prisma/client";
 import { authenticateToken, requireRole, requireOrgAccess } from "../middleware/auth";
-import { AuthenticatedRequest } from "../types/auth";
+import type { AuthenticatedRequest } from "../middleware/auth";
 
-const prisma = new PrismaClient();
+import { prisma } from "../db";
+
 
 const router = Router();
 
@@ -199,7 +200,7 @@ router.get("/:id",
 // Create a new group
 router.post("/",
   authenticateToken,
-  requireRole("org_admin", "agent"),
+  requireRole(['org_admin', 'agent']),
   requireOrgAccess,
   createGroupSchema,
   async (req: AuthenticatedRequest, res) => {
@@ -262,7 +263,7 @@ router.post("/",
         },
       });
 
-      res.status(201).json(group);
+      res.status(201).json({ group });
     } catch (error) {
       console.error("Error creating group:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -273,7 +274,7 @@ router.post("/",
 // Update a group
 router.patch("/:id",
   authenticateToken,
-  requireRole("org_admin", "agent"),
+  requireRole(['org_admin', 'agent']),
   requireOrgAccess,
   [
     param("id").isUUID().withMessage("Invalid group ID"),
@@ -338,7 +339,7 @@ router.patch("/:id",
         },
       });
 
-      res.json(group);
+      res.json({ group });
     } catch (error) {
       console.error("Error updating group:", error);
       res.status(500).json({ error: "Internal server error" });
@@ -482,7 +483,7 @@ router.get("/:id/members",
 // Add member to group
 router.post("/:id/members",
   authenticateToken,
-  requireRole("org_admin", "agent"),
+  requireRole(['org_admin', 'agent']),
   requireOrgAccess,
   [
     param("id").isUUID().withMessage("Invalid group ID"),
@@ -584,7 +585,7 @@ router.post("/:id/members",
 // Remove member from group
 router.delete("/:id/members/:memberId",
   authenticateToken,
-  requireRole("org_admin", "agent"),
+  requireRole(['org_admin', 'agent']),
   requireOrgAccess,
   [
     param("id").isUUID().withMessage("Invalid group ID"),
